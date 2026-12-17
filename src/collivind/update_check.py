@@ -8,7 +8,7 @@ import httpx
 
 from collivind.version import __version__
 
-PYPI_URL = "https://pypi.org/pypi/collivind-memory/json"
+PYPI_URL = "https://pypi.org/pypi/collivind/json"
 CHECK_INTERVAL_SECONDS = 86400
 
 
@@ -49,10 +49,7 @@ def get_update_notice() -> str | None:
 
         latest = state.get("latest")
         if latest and _parse(latest) > _parse(__version__):
-            return (
-                f"Collivind {latest} is available (you have {__version__}) — "
-                f"upgrade with: pip install -U collivind-memory"
-            )
+            return f"Collivind {latest} is available (you have {__version__}) — upgrade with: pip install -U collivind"
     except Exception:
         pass
     return None

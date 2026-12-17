@@ -10,7 +10,7 @@ from collivind.config import CollivindConfig
 from collivind.exceptions import DockerExecutionError
 
 _NEO4J_AUTH = re.compile(r"NEO4J_AUTH=neo4j/(\S+)")
-DIST_NAME = "collivind-memory"
+DIST_NAME = "collivind"
 WEB_PORT = 8765
 
 

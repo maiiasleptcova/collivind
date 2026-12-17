@@ -96,7 +96,7 @@ class TestMcpInterpreterResolution:
 
     def _layout(self, tmp_path):
         """Reproduce uv's shape: real venv bin + a symlink dir on PATH."""
-        venv = tmp_path / "uvtools" / "collivind-memory" / "bin"
+        venv = tmp_path / "uvtools" / "collivind" / "bin"
         venv.mkdir(parents=True)
         (venv / "collivind").write_text("#!/bin/sh\nexit 1\n")
         (venv / "collivind").chmod(0o755)
