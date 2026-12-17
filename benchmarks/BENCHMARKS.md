@@ -6,27 +6,48 @@ measured on. The QA rows additionally need a model subscription and, for the
 summary rows, a file of agent-written summaries that is not committed. Result files hold ids and scores only (LoCoMo is CC BY-NC; no dataset text
 is committed).
 
-Current release measured: **v0.21.0** (commit `9480b04`), embedded mode, default
-config, `BAAI/bge-small-en-v1.5`, 2026-11-26, Apple-silicon laptop.
+Retrieval measured on **v0.24.0** (commit `a7ec3b7`), embedded mode, default
+config, `BAAI/bge-small-en-v1.5`, 2026-11-27, Apple-silicon laptop; re-checked
+on v0.25.0, which returns the same ids for every question. The end-to-end QA
+and cost tables were measured on **v0.21.0** (commit `9480b04`, 2026-11-26) and
+were not re-run; see "What changed since 0.21.0" below.
+
+### What changed since 0.21.0
+
+- **0.22.0** stopped retiring a memory when a new one is within cosine 0.92 of
+  it. On LoCoMo that merging had taken 343 of 5,882 turns out of search; now all
+  5,882 stay live and close pairs are returned to the agent as
+  `possible_conflicts`. Strict turn hit@5 / hit@10 went from 72.4 / 77.5 to
+  76.0 / 81.7. Every collivind retrieval figure in the same-harness tables below is
+  from the 0.24.0 re-run; the "What moves" and QA tables say which version
+  they used.
+- **0.23.0** added an opt-in recall stopping rule, off by default (see the cost
+  section). Default recall is unchanged.
+- **0.24.0** added the wiki reader and OKF export; no ranking change.
+- The QA and cost tables still describe 0.21.0, which merged near-duplicates.
+  The closest QA measurement without merging is the "sentence wording, 0.98"
+  column below; it moved answers up by 2-3 points, not significantly.
 
 ## Summary
 
-- **LoCoMo, find the exact turn** (1,536 questions, no LLM): collivind returns
-  an evidence turn in its top 5 for **72.4%** of questions and in its top 10 for
-  **77.5%**. On the same harness, MemPalace's hybrid mode stored per turn gets
-  60.5% / 69.5% with its default embedder and **67.8% / 76.8% with collivind's
-  embedder**; plain dense search 56.8% / 66.2%, BM25 57.9% / 65.4%. With equal
-  embedders collivind's lead is 4.6 points at top 5 (significant) and 0.7 at
-  top 10 (not significant).
-- **LoCoMo, find the right session**: collivind 91.9% (top 5) / 96.2% (top 10);
+- **LoCoMo, find the exact turn** (1,536 questions, no LLM): collivind 0.24.0
+  returns an evidence turn in its top 5 for **76.0%** of questions and in its
+  top 10 for **81.7%** (0.21.0: 72.4% / 77.5%). On the same harness, MemPalace's
+  hybrid mode stored per turn gets 60.5% / 69.5% with its default embedder and
+  **67.8% / 76.8% with collivind's embedder**; plain dense search 56.8% / 66.2%,
+  BM25 57.9% / 65.4%. With equal embedders collivind's lead is 8.2 points at
+  top 5 and 4.9 at top 10, both significant (at 0.21.0 it was 4.6 and 0.7, the
+  second not significant).
+- **LoCoMo, find the right session**: collivind 93.4% (top 5) / 97.1% (top 10);
   BM25 89.8% / 95.4%; MemPalace hybrid 82.3% / 92.3% stored per session and
   85.5% / 93.2% stored per turn. A random ranking already scores 23.6% / 44.0%.
-  At top 10 collivind is not distinguishable from BM25 (p = 0.33).
+  Against BM25 the difference is significant at both depths (p = 0.000008 and
+  0.012; at 0.21.0 it was not at top 10).
 - **LongMemEval-S, find the right session** (500 questions): every system here
   is between 94.8% and 98.2% at top 5. This benchmark is saturated for
   retrieval and should not be used to rank memory tools.
-- **LoCoMo end-to-end answers** (300 questions, Claude Haiku 5.5 as reader and
-  judge, scored twice): the prompt hook's default recall answers 70-72%
+- **LoCoMo end-to-end answers** (measured on 0.21.0; 300 questions, Claude
+  Haiku 5.5 as reader and judge, scored twice): the prompt hook's default recall answers 70-72%
   correctly; with summary memories about 79%; the whole conversation in context
   76%; the gold evidence alone 84%. The summaries were written by Claude Sonnet
   5.5. Summaries against the whole conversation is not a significant difference
@@ -36,17 +57,18 @@ config, `BAAI/bge-small-en-v1.5`, 2026-11-26, Apple-silicon laptop.
   different embedders (bge-small against MiniLM) and index different text
   (collivind and the baselines include the session date and photo captions;
   MemPalace's script does not). See the notes under the tables.
-- **Cost**: collivind's default recall hands the answering model about 1,600
-  tokens a question against about 41,500 for pasting the whole conversation,
-  and scores about 6 points lower (70% against 76%, p = 0.09); with summaries
+- **Cost** (measured on 0.21.0): collivind's default recall hands the
+  answering model about 1,600 tokens a question against about 41,500 for
+  pasting the whole conversation, and scores about 6 points lower (70% against 76%, p = 0.09); with summaries
   it uses about 3,300 tokens and scores 80%. With no memory the model answers
-  10%. See the cost section.
-- **Where collivind is behind or unproven**: open-domain questions (44.6%
-  strict hit@5); multi-hop answers (47-63% depending on run and summaries);
-  at session level BM25 is ahead on single-hop and open-domain at top 10;
-  search p95 goes from about 35 ms to about 181 ms with the reranker; the
-  default near-duplicate merging costs about 4 points on this benchmark; docker
-  mode has no accuracy benchmark; Mem0, Zep, Letta and LangMem were not run
+  10%. An opt-in stopping rule (0.23.0) cut recall tokens by 47% on held-out
+  questions at 3.4 points lower accuracy, so it ships off. See the cost section.
+- **Where collivind is behind or unproven**: open-domain questions (46.7%
+  strict hit@5); multi-hop answers (47-63% depending on run and summaries,
+  measured on 0.21.0); at session level BM25 is still slightly ahead on
+  single-hop and open-domain at top 10; search p95 goes from about 35 ms to
+  about 181 ms with the reranker; QA has not been re-measured since the 0.22.0
+  dedup change; docker mode has no accuracy benchmark; Mem0, Zep, Letta and LangMem were not run
   here (see below).
 
 ## Comparison policy
@@ -80,8 +102,10 @@ shipped behaviour and slightly lower than its `limit=50` row in that file.
 
 | System | Embedding | turn hit@5 | turn hit@10 |
 |---|---|---|---|
-| **collivind 0.21.0, default** (hybrid candidates + rerank) | bge-small | **72.4** | **77.5** |
-| collivind 0.21.0, `rerank = false` | bge-small | 57.6 | 67.2 |
+| **collivind 0.24.0, default** (hybrid candidates + rerank) | bge-small | **76.0** | **81.7** |
+| collivind 0.24.0, `rerank = false` | bge-small | 59.3 | 69.8 |
+| *collivind 0.21.0, default (near-duplicate merging at 0.92)* | bge-small | *72.4* | *77.5* |
+| *collivind 0.21.0, `rerank = false`* | bge-small | *57.6* | *67.2* |
 | MemPalace 3.12.0, hybrid v5, `--granularity dialog`, `--embed-model` bge-small | bge-small (fastembed ONNX) | 67.8 | 76.8 |
 | MemPalace 3.12.0, raw, `--granularity dialog`, `--embed-model` bge-small | bge-small (fastembed ONNX) | 62.8 | 72.3 |
 | MemPalace 3.12.0, hybrid v5, `--granularity dialog` | all-MiniLM-L6-v2 (its default) | 60.5 | 69.5 |
@@ -89,40 +113,51 @@ shipped behaviour and slightly lower than its `limit=50` row in that file.
 | plain dense cosine | bge-small | 56.8 | 66.2 |
 | BM25 | none | 57.9 | 65.4 |
 
-Paired exact McNemar tests, collivind default against each row that uses a
-system's own default, give p < 1e-11 at both depths (for example against
-MemPalace hybrid with MiniLM at top 5: collivind alone right on 269 questions,
-MemPalace alone on 87). Against MemPalace hybrid with the same bge-small
-embedder the picture is different: at top 5 collivind alone is right on 176
-questions and MemPalace alone on 106 (p = 0.00004); at top 10, 128 against 116
-(p = 0.48, no measurable difference). These pair
+Paired exact McNemar tests, collivind 0.24.0 default against each row that
+uses a system's own default, give p < 1e-30 at both depths (for example against
+MemPalace hybrid with MiniLM at top 5: collivind alone right on 279 questions,
+MemPalace alone on 41). Against MemPalace hybrid with the same bge-small
+embedder: at top 5 collivind alone is right on 177 questions and MemPalace
+alone on 51 (p = 2e-17); at top 10, 130 against 54 (p = 2e-8). These pair
 collivind's `limit=10` run with the other system's deepest run, which is the
-conservative pairing for collivind.
+conservative pairing for collivind. At 0.21.0, before the dedup change, the
+same-embedder comparison was 176 against 106 at top 5 (p = 0.00004) and 128
+against 116 at top 10 (p = 0.48, no measurable difference).
 
 Collivind's numbers are `MemoryManager.search(limit=10)` through the recall
-path ([`results_locomo_summary.json`](results_locomo_summary.json)); the
-collivind rows in `results_comparison.json` come from the `limit=50` run used
-for session ranking, where the rerank pool is larger and turn hit is 72.9 /
-78.3. MemPalace's hybrid ranking depends on the requested depth (its rerank
+path ([`results_locomo_summary.json`](results_locomo_summary.json), per
+question in [`results_locomo.jsonl`](results_locomo.jsonl); the 0.21.0 run is
+kept as [`results_locomo_021_summary.json`](results_locomo_021_summary.json));
+the collivind rows in `results_comparison.json` come from the `limit=50` run
+used for session ranking, where the rerank pool is larger and turn hit is
+76.3 / 82.1 (0.21.0: 72.9 / 78.3). MemPalace's hybrid ranking depends on the requested depth (its rerank
 pool is `top_k * 3`); the row above uses a requested depth of 50, the most
 favourable to it, and its exact `--top-k 10` run scores 58.6 / 66.1.
 
 ### What moves collivind's number without changing the engine
 
-Two things outside the search engine change the turn-level result by more than
-anything else measured so far. Neither is the shipped default, so neither is
-the headline. Split into the seven conversations used for exploration (dev) and
-three held out (conv-48, conv-49, conv-50).
+Two things outside the search engine changed the turn-level result by more
+than anything else measured. One, near-duplicate merging, is gone since 0.22.0;
+the other, wording, is up to whoever writes the memories. Split into the seven
+conversations used for exploration (dev) and three held out (conv-48, conv-49,
+conv-50).
 
 | Memory wording | Near-duplicate merging | all 1,536 | dev (1,033) | held out (503) |
 |---|---|---|---|---|
-| transcript: `[date] Speaker: text` | 0.92 (shipped default) | 72.4 / 77.5 | 72.0 / 77.0 | 73.2 / 78.7 |
-| transcript | 0.98 | 76.0 / 81.7 | 76.0 / 81.5 | 76.1 / 82.1 |
-| sentence: `On date, Speaker said, "text"` | 0.92 | 75.7 / 81.6 | 74.9 / 81.1 | 77.1 / 82.5 |
-| sentence | 0.98 | 77.7 / 83.4 | 77.2 / 82.9 | 78.7 / 84.5 |
+| transcript: `[date] Speaker: text` | none (0.22.0 and later, shipped) | **76.0 / 81.7** | 76.0 / 81.5 | 76.1 / 82.1 |
+| sentence: `On date, Speaker said, "text"` | none (0.22.0 and later) | 77.7 / 83.4 | 77.2 / 82.9 | 78.7 / 84.5 |
+| *transcript* | *0.92 (0.21.0 default)* | *72.4 / 77.5* | *72.0 / 77.0* | *73.2 / 78.7* |
+| *transcript* | *0.98 (0.21.0)* | *76.0 / 81.7* | *76.0 / 81.5* | *76.1 / 82.1* |
+| *sentence* | *0.92 (0.21.0)* | *75.7 / 81.6* | *74.9 / 81.1* | *77.1 / 82.5* |
 
-(strict turn hit@5 / hit@10; `LOCOMO_TEMPLATE=sentence` and
-`--search dedup_threshold=0.98` on `locomo_bench.py`.)
+(strict turn hit@5 / hit@10; italic rows are 0.21.0 history. The 0.24.0
+transcript row is [`results_locomo_summary.json`](results_locomo_summary.json)
+and has the same scores, overall and by category, as the 0.21.0 run with
+merging raised to 0.98
+([`results_locomo_dedup098_summary.json`](results_locomo_dedup098_summary.json)). The sentence row on 0.22.0 is from PR #68; on 0.21.0 with
+0.98 it was the same 77.7 / 83.4
+([`results_locomo_sentence_dedup098_summary.json`](results_locomo_sentence_dedup098_summary.json)).
+`LOCOMO_TEMPLATE=sentence` on `locomo_bench.py` selects the wording.)
 
 - **Wording.** The harness stores each turn as transcript text. Wording the
   same information as a sentence lifts first-stage dense recall by about 6
@@ -131,17 +166,20 @@ three held out (conv-48, conv-49, conv-50).
   part of why its raw mode beat this file's dense baseline with the same
   embedder. For users this means memories written as full sentences that name
   who and when retrieve better than log-style lines.
-- **Merging.** The 0.92 near-duplicate supersession removes distinct turns;
-  see the caveats.
-- With both, collivind is at 77.7 / 83.4 against MemPalace hybrid with the same
+- **Merging.** Up to 0.21.0, a new memory within cosine 0.92 of a live one
+  retired it, which took 343 distinct turns out of search and cost about 4
+  points. 0.22.0 keeps both and tells the agent instead; see
+  [Write-time dedup](#write-time-dedup-022-stops-retiring-memories-on-similarity).
+- With sentence wording, collivind is at 77.7 / 83.4 against MemPalace hybrid with the same
   embedder at 67.8 / 76.8. That comparison is fairer on wording (both
   sentence-style) but the wording was chosen after seeing dev results, so the
   held-out column is the one to read.
 
-End to end (300 questions, Haiku 5.5, one run) the same two changes move
-answers in the same direction, but not significantly on this sample:
+End to end (300 questions, Haiku 5.5, one run, on 0.21.0) the two changes
+together, sentence wording with merging raised to 0.98, moved answers in the
+same direction, but not significantly on this sample:
 
-| Context given to the reader | shipped (transcript, 0.92) | sentence wording, 0.98 | paired p |
+| Context given to the reader | 0.21.0 default (transcript, 0.92) | sentence wording, 0.98 | paired p |
 |---|---|---|---|
 | prompt hook, 5 memories | 67.3 | 70.0 | 0.31 |
 | prompt hook, shipped default (20 memories) | 70.3 | 73.3 | 0.26 |
@@ -158,16 +196,18 @@ that run does not settle whether a stronger reranker would help.
 | System | Stored unit | session hit@5 | session hit@10 |
 |---|---|---|---|
 | *random ranking (expected)* | | *23.6* | *44.0* |
-| collivind 0.21.0, default | turn | 91.9 | 96.2 |
+| collivind 0.24.0, default | turn | 93.4 | 97.1 |
 | MemPalace hybrid v5, per turn, bge-small | turn | 89.8 | 95.0 |
 | MemPalace hybrid v5, per session, bge-small | session | 87.4 | 94.8 |
-| collivind 0.21.0, `rerank = false` | turn | 86.1 | 94.0 |
+| collivind 0.24.0, `rerank = false` | turn | 87.8 | 94.8 |
 | BM25 | turn | 89.8 | 95.4 |
 | plain dense cosine, bge-small | turn | 85.5 | 93.9 |
 | MemPalace hybrid v5, per turn | turn | 85.5 | 93.2 |
 | MemPalace raw, per turn | turn | 78.3 | 89.4 |
 | MemPalace hybrid v5, per session | session | 82.3 | 92.3 |
 | MemPalace raw, per session | session | 51.9 | 65.8 |
+| *collivind 0.21.0, default* | *turn* | *91.9* | *96.2* |
+| *collivind 0.21.0, `rerank = false`* | *turn* | *86.1* | *94.0* |
 
 Conversations have 19 to 32 sessions, hence the high chance floor. Every row
 is ranked at a requested depth of 50: collivind from `search(limit=50)` (each
@@ -176,10 +216,13 @@ the most favourable depth for MemPalace's hybrid mode, whose ranking depends on
 the requested depth: its `--top-k 10` run scores 82.2 / 91.9 and its `--top-k 5`
 run 70.4 at top 5.
 
-Collivind against BM25 at session level is close: paired McNemar p = 0.021 at
-top 5 (collivind alone right on 106 questions, BM25 alone on 74) and p = 0.33
-at top 10. By category BM25 is ahead at top 10 on single-hop (98.5 against
-97.4) and open-domain (84.8 against 82.6).
+Collivind 0.24.0 against BM25 at session level: paired McNemar p = 0.000008
+at top 5 (collivind alone right on 105 questions, BM25 alone on 49) and
+p = 0.012 at top 10 (59 against 34). By category BM25 is still slightly ahead
+at top 10 on single-hop (98.5 against 98.1) and open-domain (84.8 against
+83.7). At 0.21.0 the gap was smaller: p = 0.021 at top 5 (106 against 74),
+p = 0.33 at top 10, with BM25 ahead on single-hop (98.5 against 97.4) and
+open-domain (84.8 against 82.6).
 
 MemPalace's published LoCoMo figures use fractional recall over all five
 categories including four empty-evidence questions scored as hits: 60.3% raw
@@ -243,11 +286,14 @@ them:
   `[session date] speaker: text [shares a photo: caption]`; MemPalace's
   per-turn documents are `speaker said, "text"` with no date and no caption.
   701 of the 1,536 questions have an evidence turn with a caption. The gap to
-  MemPalace hybrid at top 5 is 13.6 points on those questions and 10.4 on the
-  rest, so it persists without captions but is larger with them.
+  MemPalace hybrid with its default embedder at top 5 is 17.4 points on those
+  questions and 13.9 on the rest (0.21.0: 13.6 and 10.4), so it persists
+  without captions but is larger with them.
 
-### LoCoMo end-to-end QA, collivind only
+### LoCoMo end-to-end QA, collivind only (measured on 0.21.0)
 
+Measured before 0.22.0 stopped merging near-duplicates, so the store behind
+these rows had 343 fewer live turns than a 0.22.0 store; not re-run since.
 300 questions (categories 1-4, seed 0), every turn stored through
 `add_memory`, one reader call per question, reader and judge **Claude Haiku
 5.5** through the Claude CLI, judge prompt Mem0's `ACCURACY_PROMPT`. The
@@ -286,7 +332,7 @@ run-to-run variation.
 No other system was run for QA. MemPalace's benchmark scripts are retrieval
 only, and the tools that publish QA scores were not run (see below).
 
-## Cost: what the reader model has to read
+## Cost: what the reader model has to read (measured on 0.21.0)
 
 Same 300 LoCoMo questions and Haiku 5.5 run 1 as the QA table above, now with
 the size of the context each option hands the answering model, and a "no
@@ -327,6 +373,18 @@ price per million (Haiku 5.5 $0.10, Sonnet 5.5 $2, Opus 5.5 $4; prices as of
   conversation is re-read from cache at about a tenth of the input price, the
   whole-conversation row costs about 4,150 token-equivalents a question, still
   above collivind's default, and only while the cache stays warm.
+- **Fewer tokens for fewer right answers, opt-in (0.23.0)**: setting
+  `[search] recall_window = 12` together with `[hooks] recall_limit = 10`
+  keeps only memories within 12 logits of a confident best match, at most 10.
+  On the 503 held-out LoCoMo questions (conv-48/49/50, a different sample from
+  the 300 above, measured on 0.21 code) it cut recall from about 1,632 to 863
+  tokens a question (47% fewer) and accuracy from 73.4% to 70.0% (3.4 points,
+  paired p = 0.057). That missed the 1.5-point bar set in advance, so both
+  settings ship off and the default recall is unchanged. A separate knob,
+  `recall_fallback_min_score = 0.001`, empties about half of unrelated coding
+  prompts but made 13% of relevant ones lose every relevant memory. Details in
+  [Recall precision](#recall-precision-0230-a-stopping-rule-measured-and-left-off);
+  numbers in [`results_recall_precision.json`](results_recall_precision.json).
 
 ### Cost at write time
 
@@ -350,7 +408,9 @@ a coding agent saves by not re-reading files or re-deriving a decision, which
 is the product's actual use and depends on the session. On a real store the
 prompt hook's cost is capped by `[hooks] recall_max_tokens` (2,400 tokens per
 prompt by default, about one cent per prompt at Opus 5.5 list price before
-caching), and the recall cutoff makes it zero for prompts nothing matches.
+caching). The default recall cutoff rarely makes it zero: on the blind
+coding prompt set, 1 of 48 unrelated prompts recalled nothing (see Recall
+precision).
 For scale only, and not comparable (different reader, split and method):
 Mem0's paper reports 1,764 context tokens per question for Mem0 and 26,031 for
 full context with gpt-4o-mini, a ratio of about 15x, against 26x (default
@@ -398,17 +458,19 @@ found about 6% of the answer keys wrong.
 - The default search path was chosen and measured on the same LoCoMo questions;
   there is no held-out split. The reranker is trained on web search data and
   has been tested on conversational questions only, not on coding prompts.
-- Near-duplicate supersession (cosine at or above 0.92) costs about 4 points
-  here. It merges or drops 343 of the 5,882 turns, and with it raised to 0.98
-  or switched off (`--search dedup_threshold=0.98`,
-  [`results_locomo_dedup098_summary.json`](results_locomo_dedup098_summary.json)),
-  strict hit is 76.0 / 81.7 instead of 72.4 / 77.5. The default is unchanged in
-  0.21.0; the headline numbers are the shipped default, not the best setting.
-- Retrieval at 0.21.0 is identical to 0.19.0 (same per-question hits), which is
-  expected: 0.20 and 0.21 did not change ranking for stores without summaries.
+- Up to 0.21.0, near-duplicate supersession (cosine at or above 0.92) cost
+  about 4 points here: it merged or dropped 343 of the 5,882 turns, and strict
+  hit was 72.4 / 77.5. Since 0.22.0 no memory is retired on similarity, all
+  5,882 turns stay live, and the shipped default scores 76.0 / 81.7, the same
+  scores as the 0.21.0 run with merging raised to 0.98
+  ([`results_locomo_dedup098_summary.json`](results_locomo_dedup098_summary.json)).
+- Retrieval at 0.21.0 was identical to 0.19.0 (same per-question hits): 0.20
+  and 0.21 did not change ranking for stores without summaries. 0.23.0, 0.24.0
+  and 0.25.0 did not change it either with default settings.
 - Search latency at 0.21.0, 10k memories, worst-case text length, idle
   Apple-silicon laptop: p50 32 ms / p95 35 ms with rerank off, 176 / 181 ms
-  with rerank on (`search_bench.py`).
+  with rerank on (`search_bench.py`). On 0.23.0 code the same run gave p95
+  192.6 ms with rerank on, against 192.5 ms on 0.21 code in that session.
 - Docker mode (Qdrant + Neo4j + HTTP embeddings) has no accuracy benchmark.
 - QA scores move 1-2 points overall between runs with identical contexts, and
   up to 5 points on the 57 multi-hop questions.
@@ -447,7 +509,7 @@ benchmarks/data/locomo10.json SUMMARIES.json --work benchmarks/data/qa --qa
 
 The sections below are collivind's own measurements as each change landed.
 Where they give a figure for an earlier version, the tables above supersede it
-for v0.21.0.
+for v0.24.0 retrieval and v0.21.0 QA.
 
 ## LongMemEval-S through the raw vector store (2026-07)
 
@@ -541,14 +603,19 @@ memory's text *is* an evidence turn's text. Plain hit@k credits a memory
 with every turn it superseded through near-duplicate dedup, even though the
 text returned is the later turn; strict does not.
 
-The current default (hybrid candidates + rerank, introduced in 0.19.0 and
-unchanged through 0.21.0) is in the
-[next section](#hybrid-candidates-and-cross-encoder-rerank-0190); the
-committed [`results_locomo.jsonl`](results_locomo.jsonl) and
-[`results_locomo_summary.json`](results_locomo_summary.json) are that run.
+The current ranking (hybrid candidates + rerank, introduced in 0.19.0) is in
+the [next section](#hybrid-candidates-and-cross-encoder-rerank-0190); its
+0.19.0-0.21.0 run is committed as [`results_locomo_021.jsonl`](results_locomo_021.jsonl)
+and [`results_locomo_021_summary.json`](results_locomo_021_summary.json), and
+the 0.24.0 run (no near-duplicate merging) as
+[`results_locomo.jsonl`](results_locomo.jsonl) and
+[`results_locomo_summary.json`](results_locomo_summary.json).
 The table below is the 0.18.0 ranking, which `[search] rerank = false`
-still reproduces question for question
+reproduced question for question through 0.21.0
 ([`results_locomo_rerank_off_summary.json`](results_locomo_rerank_off_summary.json)).
+Since 0.22.0 keeps every turn live, `rerank = false` now scores 59.3 / 69.8
+strict instead of 57.6 / 67.2
+([`results_locomo_rerank_off_024_summary.json`](results_locomo_rerank_off_024_summary.json)).
 
 ### Results before 0.19 (full run, bge-small-en-v1.5, base commit `eaeacbb`, 2026-11-23)
 

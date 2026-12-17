@@ -120,7 +120,7 @@ def main():
     d = Path(args.systems)
     gold, n_sessions = locomo_gold(args.locomo)
     lo = {
-        "collivind 0.21.0 (default)": load_rows(d / "collivind_locomo_top50.jsonl"),
+        "collivind 0.24.0 (default)": load_rows(d / "collivind_locomo_top50.jsonl"),
         "collivind, rerank off": load_rows(d / "collivind_norerank_locomo_top50.jsonl"),
         "dense bge-small, per turn": load_rows(d / "locomo_dense.json"),
         "BM25, per turn": load_rows(d / "locomo_bm25.json"),

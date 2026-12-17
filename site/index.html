@@ -85,7 +85,7 @@
       <ol class="steps">
         <li>
           <h3>Recall on every prompt</h3>
-          <p>At session start a hook injects a short index of what is stored for the project (about 100 tokens). On each prompt you type, another hook searches memory with it and adds the matches, up to 2,400 tokens by default. With the reranker on (the default), a prompt unrelated to anything stored adds nothing.</p>
+          <p>At session start a hook injects a short index of what is stored for the project (about 100 tokens). On each prompt you type, another hook searches memory with it and adds the matches, up to 2,400 tokens by default. Memories the reranker scores as clearly irrelevant are dropped, but a prompt unrelated to anything stored usually still gets some: about 10 on a 356-memory test store. An opt-in setting trims those, at the cost of sometimes dropping relevant ones.</p>
         </li>
         <li>
           <h3>Checkpointed capture</h3>
@@ -99,7 +99,7 @@
       <dl class="facts">
         <div><dt>Local-first</dt><dd>Docker mode runs Qdrant, Neo4j and an embedding service in containers on your machine. Embedded mode needs no Docker: SQLite for vectors and graph, with the embedding model loaded locally.</dd></div>
         <div><dt>No LLM API keys</dt><dd>Embeddings and the search reranker run locally. Extracting memories from a conversation is done by the agent you already run, through its own model, so Collivind adds no model bill.</dd></div>
-        <div><dt>Plain tools</dt><dd>15 MCP tools for agents, and a CLI for you: <code>search</code>, <code>add</code>, <code>update</code>, <code>invalidate</code>, <code>export</code>, <code>import</code>, <code>migrate</code>, <code>sync</code>.</dd></div>
+        <div><dt>Plain tools</dt><dd>16 MCP tools for agents, and a CLI for you: <code>search</code>, <code>add</code>, <code>update</code>, <code>invalidate</code>, <code>export</code>, <code>import</code>, <code>migrate</code>, <code>sync</code>.</dd></div>
       </dl>
     </div>
   </section>
@@ -164,12 +164,21 @@ collivind init</pre>
         <h2 id="explorer-h">Explore and tidy your memory in the browser.</h2>
         <p class="lead"><code>collivind web</code> opens a local explorer on <code>127.0.0.1:8765</code> over the same store your hooks and agents use. In docker mode, <code>collivind docker up</code> runs it as a container too.</p>
         <div class="prose">
+          <p>It opens on a wiki: one page per topic (each service, tool, file, summary and project your memories are about), saying what the topic is and listing its memories by purpose, with each error next to its cause and fix and a reason on every related topic. <code>collivind export --okf DIR</code> writes the same pages as Markdown in the Open Knowledge Format, so they can be committed, diffed or opened in an OKF reader.</p>
           <p>A graph shows memories with the entities they mention, their links, contradictions and version chains. Filter by project, category, entity type or date, or narrow to a few hops around one memory. Search by meaning and the matches light up on the graph.</p>
           <p>Open a memory to edit it, read its history, link it to another memory or entity, or forget it after a confirmation. Each project gets a name, colour, description and repository link, stored with the memories so export and migrate carry them. The header names the mode whose store you are reading.</p>
           <p class="small muted">Loopback only and without authentication: anything that can reach the port can read and edit the whole store.</p>
         </div>
       </div>
       <div class="stack">
+      <figure>
+        <picture>
+          <source srcset="assets/explorer-wiki-dark.webp" media="(prefers-color-scheme: dark)">
+          <img class="frame" src="assets/explorer-wiki.webp" width="1200" height="750" loading="lazy" decoding="async"
+            alt="The explorer's wiki page for the topic Docker: a one-sentence description, counts of its memories by purpose, related topics each with a reason, a topic index in the left sidebar and a topic map on the right.">
+        </picture>
+        <figcaption class="caption">The wiki page for one topic, with demo data.</figcaption>
+      </figure>
       <figure>
         <picture>
           <source srcset="assets/explorer-graph-dark.webp" media="(prefers-color-scheme: dark)">
@@ -196,7 +205,7 @@ collivind init</pre>
         <h2 id="measured-h">Measured, with the conditions attached</h2>
       </div>
       <div class="prose">
-        <p><strong>Retrieval.</strong> On LongMemEval-S session retrieval, Collivind finds the right session in the top 5 for 98.0% of the 500 questions (standard uncleaned split, raw mode: the default bge-small embedding model run locally, no LLM, no reranking). This is retrieval recall, not answer accuracy. On LoCoMo turn-level retrieval through the full engine, a much harder task, the right turn is in the top 5 for 72.4% and the top 10 for 77.5% of 1,536 non-adversarial questions, with the keyword and reranking stage added in 0.19 (57.6% and 67.2% before it). Method, per-question results and caveats are in <a href="https://github.com/maiiasleptcova/collivind/blob/main/benchmarks/BENCHMARKS.md">BENCHMARKS.md</a>. We publish no comparisons with other memory tools, since they measure different things.</p>
+        <p><strong>Retrieval.</strong> On LoCoMo turn-level retrieval through the full engine, the right turn is in the top 5 for 76.0% and the top 10 for 81.7% of 1,536 non-adversarial questions (v0.24.0, no LLM; 72.4% and 77.5% in v0.21.0, before near-duplicate memories stopped being merged away). On the same harness, MemPalace's hybrid mode with the same embedding model gets 67.8% and 76.8%, BM25 57.9% and 65.4%; those rows are MemPalace's own benchmark scripts, not its product path, and the systems index slightly different text. On LongMemEval-S every system tested finds the right session in the top 5 for 94.8% to 98.2% of questions, so that benchmark no longer separates memory tools. This is retrieval recall, not answer accuracy. Method, per-question results, answer accuracy and caveats are in <a href="https://github.com/maiiasleptcova/collivind/blob/main/benchmarks/BENCHMARKS.md">BENCHMARKS.md</a>. Figures other projects publish about themselves are listed there separately and not ranked against these.</p>
         <p><strong>Search latency.</strong> With 10,000 memories in embedded mode, a search for 10 results takes a median 35 ms with the reranker off and 186 ms with it on, in the repository's seeded benchmark on Apple silicon. Embedding time is excluded, and the reranker figure is a worst case: every text is padded to the model's full window.</p>
       </div>
     </div>
