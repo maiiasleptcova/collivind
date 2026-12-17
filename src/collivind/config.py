@@ -79,7 +79,7 @@ class SearchConfig:
     # keyword candidates. rerank = false restores the dense + graph ranking
     # exactly, and the model is then never loaded.
     rerank: bool = True
-    rerank_model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+    rerank_model: str = "cross-encoder/ms-marco-MiniLM-L-12-v2"
     rerank_pool: int = 50  # candidates scored per search (at least the requested limit)
     lexical: bool = True  # add keyword (BM25) candidates to the rerank pool
     # Recall (get_context, i.e. the prompt hook) drops memories whose
@@ -283,10 +283,10 @@ dedup_threshold = 0.92
 temporal_decay_rate = 0.01
 temporal_decay_max = 0.3
 # A local cross-encoder reranks dense + keyword candidates (no API key; the
-# model, about 90 MB, downloads once). rerank = false gives the previous
+# model, about 130 MB, downloads once). rerank = false gives the previous
 # ranking exactly. lexical adds keyword (BM25) candidates to the rerank pool.
 rerank = true
-rerank_model = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+rerank_model = "cross-encoder/ms-marco-MiniLM-L-12-v2"
 rerank_pool = 50
 lexical = true
 # Recall (the prompt hook, collivind_get_context) drops memories the reranker
