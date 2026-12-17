@@ -202,10 +202,15 @@ def test_http_rerank_off():
 
 def test_load_cross_encoder_forces_raw_logits():
     """Search reads logits (gate at 0); bge/mxbai/gte would get a Sigmoid by default."""
-    import sentence_transformers
-    import torch
+    import sys
+    import types
 
-    with patch.object(sentence_transformers, "CrossEncoder") as ce:
+    # fakes: CI installs no embedded extra, and no test loads a real model
+    identity = type("Identity", (), {})
+    torch = types.SimpleNamespace(nn=types.SimpleNamespace(Identity=identity))
+    st = types.SimpleNamespace(CrossEncoder=MagicMock())
+    with patch.dict(sys.modules, {"torch": torch, "sentence_transformers": st}):
         embed_daemon.load_cross_encoder("BAAI/bge-reranker-base")
-    assert isinstance(ce.call_args.kwargs["activation_fn"], torch.nn.Identity)
-    assert ce.call_args.kwargs["max_length"] == 256
+    kwargs = st.CrossEncoder.call_args.kwargs
+    assert isinstance(kwargs["activation_fn"], identity)
+    assert kwargs["max_length"] == 256

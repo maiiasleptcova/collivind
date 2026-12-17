@@ -67,7 +67,8 @@ were not re-run; see "What changed since 0.21.0" below.
   strict hit@5); multi-hop answers (47-63% depending on run and summaries,
   measured on 0.21.0); at session level BM25 is still slightly ahead on
   single-hop and open-domain at top 10; search p95 goes from about 35 ms to
-  about 181 ms with the reranker; QA has not been re-measured since the 0.22.0
+  about 181 ms with the 0.25 reranker (about 310 ms with 0.26's
+  12-layer default, see "Reranker model"); QA has not been re-measured since the 0.22.0
   dedup change; docker mode has no accuracy benchmark; Mem0, Zep, Letta and LangMem were not run
   here (see below).
 
@@ -1266,7 +1267,9 @@ limit.
     memory are not fewer than the baseline's;
   - p95 latency stays under 350 ms.
 
-The held-out conversations had been scored once before, in 0.23.0's
+The L-6 arm on dev and held-out together (1,536 questions) gives 76.0 /
+81.8. That matches 0.22.0's published 76.0 / 81.7, so the raw-logit loader
+does not change the baseline. The held-out conversations had been scored once before, in 0.23.0's
 stopping-rule work, for a different question; nothing here was tuned on
 them.
 
@@ -1339,14 +1342,29 @@ Costs of the switch:
 - Reranking takes about 1.6× as long. This worst-case bench goes from 191
   to 310 ms at p95; the 181 ms quoted in the summary above is the 6-layer
   model.
+  The margin under the 350 ms limit is 40 ms. An earlier run on a busy
+  machine (load average 3 to 4) measured 290 ms for L-6 and 400 ms for L-12
+  at p95. The rule was applied to the quiet run only.
+- The hook recalls at depth 20 (pool about 70), not at the gate's limit of
+  10. L-6 at depth 20 measured 281 ms at p95 in 0.19.0. Scaling that by the
+  same 1.6× gives about 450 ms for L-12. This is an estimate, not a
+  measurement, and it is still worst-case padded text. Through the resident
+  daemon, a 50-text rerank of LoCoMo-length turns took about 25 ms warm with
+  L-6, so real prompts cost far less.
 - The model is a one-time download of about 130 MB, against about 90 MB.
 - The docker template's embeddings memory limit goes from 768M to 1024M.
   The real store had already reached 657 MB with the 6-layer model.
 
-A running embed daemon restarts when the package version changes, so an
-upgraded install loads the new model on its first search after the upgrade. Set
-`rerank_model = "cross-encoder/ms-marco-MiniLM-L-6-v2"` under `[search]` to
-keep the old one. Docker users get the new model when the embeddings image
+**Existing installs keep the 6-layer model.** `collivind init` has written
+`rerank_model` explicitly into `config.toml` since 0.19, so a config created
+before 0.26 pins `cross-encoder/ms-marco-MiniLM-L-6-v2`. To switch, set it to
+`cross-encoder/ms-marco-MiniLM-L-12-v2` under `[search]`. Then run `collivind
+embed-daemon stop`. A running daemon keeps the model it started with until
+it exits after 30 idle minutes, and until then hooks get the first-stage
+ranking. A new
+`init` writes the 12-layer model. A machine that is offline at the first
+search after the switch cannot download the model. Search then serves the
+first-stage ranking, as it does for any reranker failure. Docker users get the new model when the embeddings image
 is rebuilt (`collivind docker up`), or can set `COLLIVIND_RERANK_MODEL` on
 the embeddings service.
 
