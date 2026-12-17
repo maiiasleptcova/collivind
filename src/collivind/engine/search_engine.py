@@ -135,7 +135,9 @@ class SearchEngine:
         self.graph_engine = GraphEngine(graph_store)
 
     def _compute_temporal_decay(self, memory: MemoryNode, now: datetime) -> float:
-        age_days = (now - memory.created_at).total_seconds() / 86400
+        # A memory dated after `now` (clock skew, imported data) counts as brand new;
+        # a negative age would put log1p out of its domain.
+        age_days = max(0.0, (now - memory.created_at).total_seconds() / 86400)
         decay = 1.0 - self.config.temporal_decay_rate * math.log1p(age_days)
         return max(1.0 - self.config.temporal_decay_max, min(1.0, decay))
 

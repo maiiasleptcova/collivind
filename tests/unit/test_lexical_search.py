@@ -374,3 +374,13 @@ def test_recall_min_score_is_validated(bad):
 
     with pytest.raises(ConfigurationError):
         SearchConfig(recall_min_score=bad)
+
+
+def test_memory_dated_in_the_future_gets_no_decay_instead_of_crashing():
+    from collivind.engine.search_engine import SearchEngine
+
+    now = datetime(2026, 12, 1, tzinfo=timezone.utc)
+    engine = SearchEngine.__new__(SearchEngine)
+    engine.config = type("C", (), {"temporal_decay_rate": 0.05, "temporal_decay_max": 0.3})()
+    future = type("M", (), {"created_at": now + timedelta(days=16)})()
+    assert engine._compute_temporal_decay(future, now) == 1.0

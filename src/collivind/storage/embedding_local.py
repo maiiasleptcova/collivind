@@ -111,8 +111,7 @@ class LocalEmbeddingProvider(EmbeddingProvider):
             from sentence_transformers import SentenceTransformer
         except ImportError:
             raise CollivindError(
-                "sentence-transformers is required for embedded mode. "
-                "Install with: pip install 'collivind[embedded]'"
+                "sentence-transformers is required for embedded mode. Install with: pip install 'collivind[embedded]'"
             )
         logger.info(f"Loading embedding model: {self.config.model}")
         self._model = SentenceTransformer(self.config.model)

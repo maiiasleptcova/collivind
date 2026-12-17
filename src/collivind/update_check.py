@@ -49,10 +49,7 @@ def get_update_notice() -> str | None:
 
         latest = state.get("latest")
         if latest and _parse(latest) > _parse(__version__):
-            return (
-                f"Collivind {latest} is available (you have {__version__}) — "
-                f"upgrade with: pip install -U collivind"
-            )
+            return f"Collivind {latest} is available (you have {__version__}) — upgrade with: pip install -U collivind"
     except Exception:
         pass
     return None
