@@ -387,6 +387,38 @@ price per million (Haiku 5.5 $0.10, Sonnet 5.5 $2, Opus 5.5 $4; prices as of
   [Recall precision](#recall-precision-0230-a-stopping-rule-measured-and-left-off);
   numbers in [`results_recall_precision.json`](results_recall_precision.json).
 
+### Measured cost and reply time (0.25.0)
+
+The table above estimates tokens from word counts. This run reads the model's own
+accounting instead: every call goes through `claude -p --output-format json` with
+prompt caching off (`DISABLE_PROMPT_CACHING=1`), so each question pays for, and
+waits for, its whole prompt. Same 300 LoCoMo questions and reader prompt, Haiku 5.5
+as reader and judge (Mem0's judge prompt), 4 calls in parallel, 2026-12-17.
+Script: [`locomo_cost_latency.py`](locomo_cost_latency.py); numbers and per-question
+verdicts: [`results_locomo_cost_latency.json`](results_locomo_cost_latency.json).
+
+| What the model is given | prompt tokens | correct | cost per 1,000 questions | median reply | p90 reply |
+|---|---|---|---|---|---|
+| the question alone | 1,205 | 10.7% | $0.18 | 1.34 s | 1.83 s |
+| whole conversation pasted in | 42,190 | 80.7% | $4.29 | 1.62 s | 2.71 s |
+| collivind hook, shipped default | 2,962 | 76.0% | $0.36 | 1.17 s | 2.07 s |
+| collivind hook default, with summary memories | 4,380 | 81.3% | $0.49 | 0.99 s | 2.07 s |
+
+- **With summary memories**: 11% of the cost of pasting the whole conversation
+  (89% less), median reply 39% faster, and the same accuracy (81.3% against
+  80.7%, paired p = 0.89).
+- **Default recall without summaries**: 8% of the cost, median reply 28% faster,
+  4.7 points lower (76.0% against 80.7%, p = 0.10, not significant on 300 questions
+  but the whole conversation is ahead).
+- Prompt tokens include about 1,200 tokens every call carries (prompt template and
+  CLI overhead; see the first row), so the ratios are what a bill would show, not
+  context alone. Summaries cost extra once, at write time (below).
+- Reply time is the API time the CLI reports, measured from Spain over the public
+  API; it varies with load, so compare rows, not absolute seconds.
+- This is still a chat-log benchmark with no caching: an app that keeps the whole
+  history in a warm prompt cache pays far less for it than the second row shows
+  (see the caching note above), and real assistant use differs from LoCoMo.
+
 ### Cost at write time
 
 | System | Model calls to store a conversation | Measured here |
