@@ -122,7 +122,7 @@ def _init_embedded(config, data_dir: Path):
             click.echo("Model will be downloaded on first use.")
     except ImportError:
         click.secho("not installed", fg="yellow")
-        click.echo("Install with: pip install collivind-memory[embedded]")
+        click.echo("Install with: pip install 'collivind[embedded]'")
 
     click.secho("\nCollivind is ready (embedded mode).", fg="green")
 

@@ -16,7 +16,7 @@ def test_notice_when_newer_version(tmp_path, monkeypatch):
         notice = get_update_notice()
     assert notice is not None
     assert "99.0.0" in notice
-    assert "pip install -U collivind-memory" in notice
+    assert "pip install -U collivind" in notice
 
 
 def test_no_notice_when_current(tmp_path, monkeypatch):

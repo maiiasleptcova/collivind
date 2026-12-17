@@ -45,4 +45,11 @@ jobs:
       - name: Create GitHub Release (notifies watchers)
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release create "$GITHUB_REF_NAME" --generate-notes dist/*
+        # A release made by hand before this run must not fail it: upload the
+        # assets to it instead of creating a second one.
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" --generate-notes dist/*
+          fi

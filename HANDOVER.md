@@ -105,4 +105,4 @@ remote:    Claude Code → MCP Server → Core Library → External services
 - **Build backend:** uv with hatchling
 - **Python version:** 3.11+
 - **Docker interaction:** subprocess calling `docker compose` directly (no Python docker SDK)
-- **Embedded optional dep:** `pip install collivind-memory[embedded]` for sentence-transformers
+- **Embedded optional dep:** `pip install "collivind[embedded]"` for sentence-transformers

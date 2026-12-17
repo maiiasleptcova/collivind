@@ -9,12 +9,16 @@ Collivind stores facts, decisions, patterns, errors, and architecture choices fr
 
 ## Quick Start
 
+> **Renamed in 0.25.0:** the package was `collivind-memory` (installed from release wheels). If you have it, run `uv tool uninstall collivind-memory` (or `pip uninstall collivind-memory`) before installing `collivind`, or both will provide the `collivind` command.
+
 ### Docker mode (recommended)
 
 ```bash
-pip install collivind-memory
+pip install collivind
 collivind init
 ```
+
+Command-line tools are best kept in their own environment: `uv tool install collivind` or `pipx install collivind` work the same way.
 
 This starts Qdrant (vector search), Neo4j (graph), and a sentence-transformers embedding service in Docker containers.
 
@@ -29,7 +33,7 @@ needed in that case.
 For devcontainers, Codespaces, CI/CD, or anywhere Docker isn't available:
 
 ```bash
-pip install "collivind-memory[embedded]"
+pip install "collivind[embedded]"
 ```
 
 Set mode in `~/.collivind/config.toml`:
@@ -67,12 +71,6 @@ collivind migrate --from embedded --to docker
 ```
 
 `migrate` copies every memory in every project — superseded versions included — plus entities, memory↔entity and memory↔memory edges (supersedes, contradicts, …) and vectors, **with ids preserved**, so entity links and version chains survive. It reads both sides from your one `config.toml` (per-backend `provider` overrides are ignored so `--from`/`--to` pick each mode's own stores). The source is never modified, re-running upserts by id instead of duplicating, and it ends by printing source/target counts per kind and exiting 1 if any source record is missing from the target. Stored vectors are copied as-is when both sides use the same embedding model and dimension (embedded's in-process model and the docker embeddings service are both `BAAI/bge-small-en-v1.5`); otherwise every vector is re-embedded with the target's provider and it says so. Edges pointing at a node that no longer exists are listed and skipped. Modes are `embedded` and `docker`; `remote` is not offered because it shares the `[qdrant]`/`[neo4j]` sections with docker. `--dry-run` writes no records, though opening the target may create its empty schema or Qdrant collection.
-
-### npm (alternative)
-
-```bash
-npx collivind-memory init
-```
 
 ## Claude Code Integration
 

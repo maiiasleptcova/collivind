@@ -30,14 +30,14 @@ function main() {
   try {
     execSync(`${python} -c "import collivind"`, { stdio: "ignore" });
   } catch {
-    console.log("Installing collivind-memory...");
+    console.log("Installing collivind...");
     const installResult = spawnSync(
       python,
-      ["-m", "pip", "install", "collivind-memory"],
+      ["-m", "pip", "install", "collivind"],
       { stdio: "inherit" }
     );
     if (installResult.status !== 0) {
-      console.error("Failed to install collivind-memory");
+      console.error("Failed to install collivind");
       process.exit(1);
     }
   }

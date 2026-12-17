@@ -62,7 +62,7 @@ wheels = [
 ]
 
 [[package]]
-name = "collivind-memory"
+name = "collivind"
 source = { editable = "." }
 dependencies = [
     { name = "click" },
