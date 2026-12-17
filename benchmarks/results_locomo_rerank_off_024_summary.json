@@ -1,0 +1,145 @@
+{
+  "questions": 1982,
+  "skipped": {
+    "no evidence": 4,
+    "some unresolvable evidence ids (scored on the rest)": 2
+  },
+  "seconds": 267.0,
+  "ingest": [
+    {
+      "project": "locomo-conv-26",
+      "turns": 419,
+      "live_memories": 419,
+      "turns_reachable": 419,
+      "seconds": 21.3
+    },
+    {
+      "project": "locomo-conv-30",
+      "turns": 369,
+      "live_memories": 369,
+      "turns_reachable": 369,
+      "seconds": 10.0
+    },
+    {
+      "project": "locomo-conv-41",
+      "turns": 663,
+      "live_memories": 663,
+      "turns_reachable": 663,
+      "seconds": 20.9
+    },
+    {
+      "project": "locomo-conv-42",
+      "turns": 629,
+      "live_memories": 629,
+      "turns_reachable": 629,
+      "seconds": 22.9
+    },
+    {
+      "project": "locomo-conv-43",
+      "turns": 680,
+      "live_memories": 680,
+      "turns_reachable": 680,
+      "seconds": 28.8
+    },
+    {
+      "project": "locomo-conv-44",
+      "turns": 675,
+      "live_memories": 675,
+      "turns_reachable": 675,
+      "seconds": 32.6
+    },
+    {
+      "project": "locomo-conv-47",
+      "turns": 689,
+      "live_memories": 689,
+      "turns_reachable": 689,
+      "seconds": 33.7
+    },
+    {
+      "project": "locomo-conv-48",
+      "turns": 681,
+      "live_memories": 681,
+      "turns_reachable": 681,
+      "seconds": 23.2
+    },
+    {
+      "project": "locomo-conv-49",
+      "turns": 509,
+      "live_memories": 509,
+      "turns_reachable": 509,
+      "seconds": 18.9
+    },
+    {
+      "project": "locomo-conv-50",
+      "turns": 568,
+      "live_memories": 568,
+      "turns_reachable": 568,
+      "seconds": 22.8
+    }
+  ],
+  "scores": {
+    "temporal": {
+      "n": 321.0,
+      "hit@5": 0.6292834890965732,
+      "strict_hit@5": 0.6292834890965732,
+      "recall@5": 0.6009865005192108,
+      "hit@10": 0.7258566978193146,
+      "strict_hit@10": 0.7258566978193146,
+      "recall@10": 0.7024922118380063
+    },
+    "all": {
+      "n": 1982.0,
+      "hit@5": 0.5438950554994955,
+      "strict_hit@5": 0.5438950554994955,
+      "recall@5": 0.49028930243167196,
+      "hit@10": 0.6553985872855701,
+      "strict_hit@10": 0.6553985872855701,
+      "recall@10": 0.6018327660198538
+    },
+    "overall": {
+      "n": 1536.0,
+      "hit@5": 0.5930989583333334,
+      "strict_hit@5": 0.5930989583333334,
+      "recall@5": 0.525230076445035,
+      "hit@10": 0.6979166666666666,
+      "strict_hit@10": 0.6979166666666666,
+      "recall@10": 0.6300993113615562
+    },
+    "open-domain": {
+      "n": 92.0,
+      "hit@5": 0.3804347826086957,
+      "strict_hit@5": 0.3804347826086957,
+      "recall@5": 0.27211210571184996,
+      "hit@10": 0.4782608695652174,
+      "strict_hit@10": 0.4782608695652174,
+      "recall@10": 0.37809036658141515
+    },
+    "multi-hop": {
+      "n": 282.0,
+      "hit@5": 0.5780141843971631,
+      "strict_hit@5": 0.5780141843971631,
+      "recall@5": 0.31017405565277906,
+      "hit@10": 0.7021276595744681,
+      "strict_hit@10": 0.7021276595744681,
+      "recall@10": 0.42984005387420837
+    },
+    "single-hop": {
+      "n": 841.0,
+      "hit@5": 0.6076099881093936,
+      "strict_hit@5": 0.6076099881093936,
+      "recall@5": 0.5961157352358304,
+      "hit@10": 0.7098692033293698,
+      "strict_hit@10": 0.7098692033293698,
+      "recall@10": 0.6971858898137139
+    },
+    "adversarial": {
+      "n": 446.0,
+      "hit@5": 0.3744394618834081,
+      "strict_hit@5": 0.3744394618834081,
+      "recall@5": 0.36995515695067266,
+      "hit@10": 0.5089686098654709,
+      "strict_hit@10": 0.5089686098654709,
+      "recall@10": 0.5044843049327354
+    }
+  }
+}

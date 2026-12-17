@@ -95,7 +95,7 @@ commands in one step, and keeps them in sync with the plugin version. Toggle
 it from `/plugin` without editing `~/.claude/settings.json`.
 
 The plugin drives the `collivind` executable, so the package still needs to be
-installed (`uv tool install /path/to/collivind` from a checkout). It resolves
+installed (`uv tool install collivind`, or `uv tool install /path/to/collivind` from a checkout). It resolves
 that binary itself rather than relying on PATH, since Claude Code spawns hooks
 with its own environment.
 
@@ -434,7 +434,7 @@ collivind describe Docker   # A topic's description; add a second argument to st
 collivind export --okf ./memory-wiki  # The memory wiki as Open Knowledge Format Markdown (one page per topic)
 ```
 
-Memory verbs take `--json` for scripting and agent use.
+`add`, `get`, `update`, `summarize`, `contradictions review` and `contradictions superseded` take `--json` for scripting and agent use.
 
 ### Projects
 
@@ -490,21 +490,22 @@ Collivind stores memories as nodes in a knowledge graph with vector embeddings f
 
 **Search** runs in two stages, all local (no LLM, no API key). The first stage combines vector similarity (70% weight) with graph proximity (30% weight) and temporal decay. The second stage takes a pool of 50 candidates, fused by reciprocal rank from the dense top 50 and a keyword (BM25) top 50, plus the best graph-linked memories, and rescores each against the query with a small cross-encoder (`cross-encoder/ms-marco-MiniLM-L-6-v2`, about 90 MB, downloaded once on first use). Its score takes the vector similarity's place in the same formula, so graph links and recency still count. If the reranker is not loaded yet, fails or is turned off, search returns the first-stage ranking unchanged; it never fails or blocks a prompt. The same happens when no candidate reaches the model's relevance boundary (logit 0): its order among texts it finds irrelevant is noise. Recall (the prompt hook and `collivind_get_context`) also drops memories scored below `recall_min_score` and, if `recall_window` is set, those more than that many logits below a confident best match. Explicit search (`collivind search`, `collivind_search`) does neither, because an explicit search that returns nothing is more surprising than one weak match. Keyword search uses SQLite FTS5 in embedded mode and a Neo4j full-text index in docker mode; both are built automatically for memories that already exist.
 
-**Summary memories** group the detail memories of one session (everything saved with its session id; the group exists before any summary text does) or of a named topic. The agent writes the summary, never collivind: when a session has accumulated enough new memories, the checkpoint's `collivind_batch_add` response says `summary_due`, the agent reads the members with `collivind_summarize` and passes back a list of self-contained dated facts. The summary is an ordinary searchable memory (category `summary`) linked to each member by a `SUMMARIZES` edge; writing it again for new members supersedes the old version, keeping the version chain. At recall, the best summaries for the query are ranked against each other by their best fact line; those whose best line the reranker judges relevant come first, followed by their most relevant members and the best other memories, those two merged by score. An off-topic summary is never returned this way, and a prompt unrelated to anything stored still recalls nothing. With no summaries in the store, search is unchanged. Routing adds about 150 ms to a prompt's recall (measured on a laptop, embedded mode). Recall goes summary to details only: attaching a detail's summary when the detail ranks high did not measurably help offline (p = 0.20) and is not done. `export`, `import` and `migrate` carry summaries and their links; the older one-memory-per-line format (`sync`) skips them.
+**Summary memories** group the detail memories of one session (everything saved with its session id; the group exists before any summary text does) or of a named topic. The agent writes the summary, never collivind: when a session has accumulated enough new memories, the checkpoint's `collivind_batch_add` response says `summary_due`, the agent reads the members with `collivind_summarize` and passes back a list of self-contained dated facts. The summary is an ordinary searchable memory (category `summary`) linked to each member by a `SUMMARIZES` edge; writing it again for new members supersedes the old version, keeping the version chain. At recall, the best summaries for the query are ranked against each other by their best fact line; those whose best line the reranker judges relevant come first, followed by their most relevant members and the best other memories, those two merged by score. An off-topic summary is never returned this way, so a prompt unrelated to anything stored gets no summary from routing. With no summaries in the store, search is unchanged. Routing adds about 150 ms to a prompt's recall (measured on a laptop, embedded mode). Recall goes summary to details only: attaching a detail's summary when the detail ranks high did not measurably help offline (p = 0.20) and is not done. `export`, `import` and `migrate` carry summaries and their links; the older one-memory-per-line format (`sync`) skips them.
 
 **Deduplication** never throws knowledge away on similarity. A new memory is rejected only when a live memory in the same project has the same content, summary, category and tags (outer whitespace aside); its links are added to the existing one. Case and inner spacing count, because they do in code, and the same line tagged for two different PRs is two facts. Anything else is stored, even when it is very close to an existing memory, because close is not the same: "CI on PR 212 passed" and "CI on PR 212 failed", or two short sentences in a conversation, embed almost identically. Close memories about the same subject are returned to the agent instead (below), including likely duplicates in another category: a neighbour within `[search] dedup_threshold` (cosine, default 0.92) of the new memory, or one whose summary is within cosine 0.80 of the new memory's own summary, which catches the same fact wrapped in different detail. The agent retires the stale one with `collivind_invalidate`, which keeps the version chain. Saves with no agent reading the response (capture hooks, `import`, `sync`, the CLI's `add`) simply keep both. Before 0.22 a new memory within 0.92 retired the older one on the spot; on LoCoMo that took 343 of 5,882 conversation turns out of search and cost about 4 points of hit@5. `collivind contradictions superseded` lists the memories retired that way so you can review them (read only). **Conflicts are resolved on write**: when a new memory is close to a live one about the same subject, `collivind_add_memory`/`collivind_batch_add` return it under `possible_conflicts` with an instruction. The agent checks the code, docs or the user's words, retires the stale or wrong one with `collivind_invalidate` (history kept), and asks the user one short question only when it cannot tell. Similarity alone no longer writes CONTRADICTS edges; `collivind contradictions review` triages the ones older versions wrote (dry run by default, `--apply` re-labels, or invalidates the older of two identical memories, never deletes a memory).
 
 ## Benchmarks
 
-Measured on v0.21.0, embedded mode, default config. Systems in one table were
-run through the same harness and scoring code; full method, caveats and
+Retrieval measured on v0.24.0 (unchanged in 0.25.0), embedded mode, default
+config; answer accuracy and cost on v0.21.0. Systems in one table were run
+through the same harness and scoring code; full method, caveats and
 reproduction steps are in [benchmarks/BENCHMARKS.md](benchmarks/BENCHMARKS.md).
 
 **LoCoMo, find the exact evidence turn** (1,536 questions, no LLM):
 
 | System | Embedder | top 5 | top 10 |
 |---|---|---|---|
-| **collivind 0.21.0** (hybrid candidates + local reranker) | bge-small | **72.4%** | **77.5%** |
+| **collivind 0.24.0** (hybrid candidates + local reranker) | bge-small | **76.0%** | **81.7%** |
 | MemPalace 3.12.0, hybrid v5, stored per turn, same embedder | bge-small | 67.8% | 76.8% |
 | MemPalace 3.12.0, hybrid v5, stored per turn, its default embedder | all-MiniLM-L6-v2 | 60.5% | 69.5% |
 | BM25 | none | 57.9% | 65.4% |
@@ -513,29 +514,38 @@ reproduction steps are in [benchmarks/BENCHMARKS.md](benchmarks/BENCHMARKS.md).
 
 Read the gap with care. The MemPalace rows are its published benchmark
 pipeline (its own scripts), not its product path. With the same embedder,
-collivind's lead over MemPalace's hybrid mode is 4.6 points at top 5
-(significant) and 0.7 at top 10 (not significant). The systems also index
-different text (collivind includes the session date and photo captions). At
-session level they are closer still (collivind 91.9% / 96.2%, MemPalace hybrid
-with the same embedder 89.8% / 95.0%, BM25 89.8% / 95.4%).
+collivind's lead over MemPalace's hybrid mode is 8.2 points at top 5 and 4.9 at
+top 10, both significant. The systems also index different text (collivind
+includes the session date and photo captions). At session level they are
+closer (collivind 93.4% / 97.1%, MemPalace hybrid with the same embedder 89.8% /
+95.0%, BM25 89.8% / 95.4%).
+
+v0.22.0 raised collivind's row from 72.4% / 77.5%: before it, a new memory
+within cosine 0.92 of a live one retired it, which took 343 of LoCoMo's 5,882
+turns out of search. Now both are kept and the agent is shown the pair as a
+possible conflict.
 
 **LongMemEval-S, find the right session**: collivind, MemPalace, dense search
 and BM25 all score 94.8% to 98.2% at top 5 (collivind 97.8% through the engine
 on a 90-question sample, 98.0% through the raw vector store on all 500). The
 benchmark is saturated for retrieval and does not separate memory tools.
 
-**LoCoMo answers end to end** (300 questions, Claude Haiku 5.5 as reader and
-judge, scored twice): the prompt hook's default recall answers 70-72%; with
-summary memories about 79%; the whole conversation in context 76%. The
+**LoCoMo answers end to end** (v0.21.0, before the dedup change; 300
+questions, Claude Haiku 5.5 as reader and judge, scored twice): the prompt
+hook's default recall answers 70-72%; with summary memories about 79%; the
+whole conversation in context 76%. The
 summaries-against-whole-conversation difference is not significant, and with a
 stronger reader the whole conversation scored higher. Summaries cost one agent
 call per session at save time.
 
-**Cost**: default recall gives the answering model about 1,600 tokens per
-question, against about 41,500 for pasting the whole conversation (roughly
+**Cost** (v0.21.0): default recall gives the answering model about 1,600
+tokens per question, against about 41,500 for pasting the whole conversation (roughly
 $3 against $83 per 1,000 questions at Sonnet 5.5 list price) and answers 70%
 against 76%; with summary memories about 3,300 tokens and 80%. With no memory
-at all the model answers 10%.
+at all the model answers 10%. Opt-in since 0.23.0: `[search] recall_window = 12`
+with `[hooks] recall_limit = 10` cut recall tokens by 47% (1,632 to 863 a
+question) on 503 held-out questions, at 3.4 points lower accuracy (73.4% to
+70.0%, p = 0.057), so it ships off.
 
 Mem0, Zep, Letta and LangMem were not run here; their own published figures are
 listed separately in the benchmark notes and are not comparable with the table
@@ -595,7 +605,7 @@ See the [design spec](docs/superpowers/specs/2026-04-29-collivind-design.md) for
 ## Development
 
 ```bash
-git clone https://github.com/yourusername/collivind.git
+git clone https://github.com/maiiasleptcova/collivind.git
 cd collivind
 uv sync --dev
 uv run pytest tests/

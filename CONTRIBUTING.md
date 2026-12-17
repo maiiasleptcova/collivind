@@ -3,7 +3,7 @@
 ## Setup
 
 ```bash
-git clone https://github.com/yourusername/collivind.git
+git clone https://github.com/maiiasleptcova/collivind.git
 cd collivind
 uv sync --dev
 ```
