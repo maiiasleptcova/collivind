@@ -49,18 +49,17 @@
       </div>
       <figure class="frame-fig">
         <div class="frame">
-          <div class="frame-bar"><span>Claude Code session</span><span>UserPromptSubmit hook</span></div>
+          <div class="frame-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>Claude Code</span></div>
           <div class="frame-body">
-            <p class="bubble">Why does the integration test hang on CI?</p>
-            <div class="inject" tabindex="0" role="group" aria-label="Context Collivind added to the prompt">--- Collivind Context ---<br>
-<b>[ERROR]</b> (score: 0.61)<br>
-test_neo4j_batch hangs when COLLIVIND_TEST_NEO4J_URI points at a stack with no free bolt port; CI runs it only when the variable is set.<br>
-<b>[DECISION]</b> (score: 0.48)<br>
-Integration tests use a throwaway Neo4j 5.26 container, never the live stack.</div>
-            <p class="reply">That matches a failure recorded two weeks ago: the test only runs when <code>COLLIVIND_TEST_NEO4J_URI</code> is set, so check what the CI job points it at.</p>
+            <p class="bubble">Why does the CI test hang?</p>
+            <div class="recall" role="group" aria-label="Memory Collivind added to the prompt">
+              <span class="recall-tag"><img src="assets/logo.svg" alt="" width="14" height="14">Remembered from last week</span>
+              <p>The Neo4j test hangs when CI has no free database port.</p>
+            </div>
+            <p class="reply">Seen this before: check which port your CI job gives the test.</p>
           </div>
         </div>
-        <figcaption class="caption">Illustration: the hook searches memory with your prompt and adds the matches as context. The memories shown are made up.</figcaption>
+        <figcaption class="caption">Collivind adds what it remembers to your prompt. The memory shown is made up.</figcaption>
       </figure>
     </div>
   </section>

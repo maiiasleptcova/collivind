@@ -84,11 +84,13 @@ code{font-family:var(--mono);font-size:.88em;background:var(--tint);border:1px s
 
 /* Session illustration */
 .frame{background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);overflow:hidden}
-.frame-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line);font-size:.8rem;color:var(--steel)}
-.frame-body{padding:18px;display:flex;flex-direction:column;gap:14px;font-size:.93rem}
+.frame-bar{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line);font-size:.8rem;color:var(--steel)}
+.dots{display:flex;gap:6px}
+.dots i{width:9px;height:9px;border-radius:50%;background:var(--line-2)}
+.frame-body{padding:22px;display:flex;flex-direction:column;gap:16px;font-size:.95rem}
 .bubble{align-self:flex-end;max-width:85%;background:var(--ink);color:var(--paper);border-radius:16px 16px 4px 16px;padding:10px 14px}
-.inject{border:1px solid var(--accent-line);background:var(--accent-tint);border-radius:var(--radius-sm);padding:12px 14px;font-family:var(--mono);font-size:.8rem;line-height:1.55;color:var(--ink-2);overflow-x:auto}
-.inject b{color:var(--accent);font-weight:600}
+.recall{display:flex;flex-direction:column;gap:6px;border-left:3px solid var(--accent);background:var(--accent-tint);border-radius:4px var(--radius-sm) var(--radius-sm) 4px;padding:12px 16px;color:var(--ink)}
+.recall-tag{display:inline-flex;align-items:center;gap:6px;font-size:.75rem;font-weight:600;letter-spacing:.02em;color:var(--accent)}
 .reply{color:var(--ink-2)}
 .caption{font-size:.82rem;color:var(--steel);margin-top:12px}
 
