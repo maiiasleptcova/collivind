@@ -92,7 +92,7 @@ requires-dist = [
     { name = "neo4j", specifier = ">=5.17.0" },
     { name = "numpy", specifier = ">=1.21" },
     { name = "qdrant-client", specifier = ">=1.7.0" },
-    { name = "sentence-transformers", marker = "extra == 'embedded'", specifier = ">=2.0.0" },
+    { name = "sentence-transformers", marker = "extra == 'embedded'", specifier = ">=4.0.0" },
 ]
 provides-extras = ["embedded"]
 

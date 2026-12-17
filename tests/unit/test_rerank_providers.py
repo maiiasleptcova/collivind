@@ -198,3 +198,19 @@ def test_http_rerank_timeout_returns_none_without_retry_then_backs_off():
 def test_http_rerank_off():
     p = _http(lambda req: pytest.fail("called"), rerank=False)
     assert p.can_rerank is False and p.rerank("q", ["a"]) is None
+
+
+def test_load_cross_encoder_forces_raw_logits():
+    """Search reads logits (gate at 0); bge/mxbai/gte would get a Sigmoid by default."""
+    import sys
+    import types
+
+    # fakes: CI installs no embedded extra, and no test loads a real model
+    identity = type("Identity", (), {})
+    torch = types.SimpleNamespace(nn=types.SimpleNamespace(Identity=identity))
+    st = types.SimpleNamespace(CrossEncoder=MagicMock())
+    with patch.dict(sys.modules, {"torch": torch, "sentence_transformers": st}):
+        embed_daemon.load_cross_encoder("BAAI/bge-reranker-base")
+    kwargs = st.CrossEncoder.call_args.kwargs
+    assert isinstance(kwargs["activation_fn"], identity)
+    assert kwargs["max_length"] == 256

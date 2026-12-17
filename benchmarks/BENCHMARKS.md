@@ -67,7 +67,8 @@ were not re-run; see "What changed since 0.21.0" below.
   strict hit@5); multi-hop answers (47-63% depending on run and summaries,
   measured on 0.21.0); at session level BM25 is still slightly ahead on
   single-hop and open-domain at top 10; search p95 goes from about 35 ms to
-  about 181 ms with the reranker; QA has not been re-measured since the 0.22.0
+  about 181 ms with the 0.25 reranker (about 310 ms with 0.26's
+  12-layer default, see "Reranker model"); QA has not been re-measured since the 0.22.0
   dedup change; docker mode has no accuracy benchmark; Mem0, Zep, Letta and LangMem were not run
   here (see below).
 
@@ -1229,3 +1230,156 @@ relevant blind prompts (13%) lost every relevant memory.
 what 0.21 returned) as opt-ins for anyone who prefers fewer tokens. Latency is unchanged (search
 bench, 10k memories, p95 192.6 ms rerank on vs 192.5 ms on 0.21 code, same
 run). QA spend: 2,761 reader and judge calls.
+
+## Reranker model (0.26.0)
+
+0.26.0 changes the default `[search] rerank_model` from
+`cross-encoder/ms-marco-MiniLM-L-6-v2` (6 layers, 23M parameters) to
+`cross-encoder/ms-marco-MiniLM-L-12-v2` (12 layers, 33M, Apache-2.0). The
+switch was decided by a rule fixed before any accuracy number was looked at,
+and it passed every part of it. The other candidates lost on accuracy, on
+latency or on both. All numbers and per-question hits (ids only) are in
+[`results_reranker_eval.json`](results_reranker_eval.json); the comparison
+script is [`rerank_compare.py`](rerank_compare.py).
+
+**Fix found on the way.** sentence-transformers applies a Sigmoid to most
+single-label cross-encoders (bge, mxbai, gte, granite), but search reads
+logits: the logit-0 gate and `recall_min_score` assume them. Any
+non-MS-MARCO `rerank_model` was therefore silently miscalibrated, and its
+gate never tripped. 0.26.0 loads every cross-encoder with Identity
+activation, in embedded mode and in the docker embeddings image. This makes
+no difference for the MS MARCO models, which already use Identity. It also
+raises the sentence-transformers floor to 4.0.
+
+**Rule, fixed in advance.** Every arm used shipped defaults, with only
+`rerank_model` changed: no per-model tuning of the gate, pool, cutoff or
+limit.
+
+- The model is chosen on LoCoMo dev only (conv-26/30/41/42/43/44/47). Among
+  candidates with search p95 at or below 350 ms, the one with the highest
+  strict turn hit@5 is chosen.
+- Only that one and the baseline are run on held-out data (conv-48/49/50),
+  once.
+- The default switches only if all of these hold:
+  - held-out hit@5 gains at least 2.0 points;
+  - exact two-sided McNemar on the paired hit@5 gives p < 0.05;
+  - on the blind coding prompt set, relevant prompts that keep a relevant
+    memory are not fewer than the baseline's;
+  - p95 latency stays under 350 ms.
+
+The L-6 arm on dev and held-out together (1,536 questions) gives 76.0 /
+81.8. That matches 0.22.0's published 76.0 / 81.7, so the raw-logit loader
+does not change the baseline. The held-out conversations had been scored once before, in 0.23.0's
+stopping-rule work, for a different question; nothing here was tuned on
+them.
+
+**Candidates.** Dev scores below are strict hit@5 / hit@10 over 1,033
+questions. "No match" is the share of questions where no candidate clears
+logit 0, so dense order is served. Latency is p50 / p95 in ms from
+`search_bench.py`: 10k memories, limit 10, rerank in-process, worst-case
+256-token texts, Apple silicon, load average 1.5 to 3.2. The baseline was
+timed at both ends of the run and gave 191.2 and 190.7 ms at p95.
+
+| Model (params, licence) | dev @5 / @10 | vs L-6 at @5 (McNemar) | no match | latency |
+|---|---|---|---|---|
+| ms-marco-MiniLM-L-6-v2 (23M, Apache), 0.25 default | 76.0 / 81.5 | | 9.8% | 180 / 191 |
+| **ms-marco-MiniLM-L-12-v2 (33M, Apache)** | **78.2 / 82.6** | **+2.2, p = 0.0006** | 5.9% | **298 / 310** |
+| granite-embedding-reranker-english-r2 (150M, Apache) | 76.7 / 82.6 | +0.7, p = 0.52 | 0.0% | 1,294 / 1,429 |
+| mxbai-rerank-base-v1 (184M, Apache) | 72.1 / 79.1 | −3.9, p = 0.002 | 38.0% | 901 / 967 |
+| bge-reranker-base (278M, MIT) | 69.9 / 77.7 | −6.1, p < 0.001 | 42.3% | 641 / 650 |
+| mxbai-rerank-xsmall-v1 (71M, Apache) | 68.8 / 77.0 | −7.2, p < 0.001 | 43.3% | 394 / 408 |
+
+Two more candidates were not run on LoCoMo:
+
+- gte-reranker-modernbert-base (150M, Apache): p95 was 1,346 ms in an
+  earlier, busier latency run, about 6× the baseline.
+- jina-reranker-v1-turbo-en: needs `trust_remote_code`.
+
+The bge and mxbai models put about 40% of questions on the no-match path,
+against under 10% for the MS MARCO models. Their logit 0 is not a usable
+relevance boundary for this gate, and serving dense order there costs them
+the points. A per-model gate might recover some of that, but no
+per-model tuning was done. Granite's gate never trips at all: it scores
+even unrelated text above logit 0. Only L-12 passed the latency limit.
+
+**Held-out (503 questions, run once):**
+
+| Model | strict hit@5 | strict hit@10 | no match |
+|---|---|---|---|
+| ms-marco-MiniLM-L-6-v2 | 76.1 | 82.3 | 6.8% |
+| ms-marco-MiniLM-L-12-v2 | **79.1** | **84.9** | 3.4% |
+
+At hit@5 the gain is +3.0 points: L-6 alone found 5 questions, L-12 alone
+found 20 (McNemar p = 0.0041). At hit@10 it is +2.6 points, with 6 against
+19 (p = 0.015).
+
+**Coding sets** (the 356-memory store from 0.23.0; first set 115 prompts,
+blind set 102). "Kept" means the shipped `get_context` with limit 20 and
+2,400 tokens returns at least one relevant memory. "Top 5" counts prompts
+with a relevant memory in the reranked top 5. "Empty at t" counts unrelated
+prompts whose every memory scores below t: 0.00002 is the default
+`recall_min_score`, and 0.001 is 0.23's opt-in fallback floor.
+
+| Set | Model | relevant: kept / top 5 / no match | unrelated: empty at 0.00002 / at 0.001 | tokens, relevant / unrelated |
+|---|---|---|---|---|
+| blind (54 relevant, 48 unrelated) | L-6 | 53 / 50 / 20 | 1 / 23 | 2,169 / 1,360 |
+| | **L-12** | **53 / 50 / 19** | 2 / 23 | 2,041 / 1,316 |
+| first (65 relevant, 50 unrelated) | L-6 | 64 / 60 / 11 | 4 / 28 | 2,086 / 1,345 |
+| | L-12 | 64 / 60 / 10 | 6 / 30 | 2,019 / 1,231 |
+
+With the 0.001 floor, 47 of 54 blind relevant prompts keep a relevant
+memory under both models. **L-12 does not fix the problem PR #69 found**:
+unrelated coding prompts land on the no-match path just as often (47 of 48),
+and so do relevant indirect ones (19 of 54, against 20). A relevance
+cutoff is therefore still not workable, and the cutoff settings stay
+as they were.
+
+**Decision.** Held-out +3.0 points with p = 0.0041, no coding regression,
+p95 310 ms: every condition is met, so the default switches.
+
+Costs of the switch:
+
+- Reranking takes about 1.6× as long. This worst-case bench goes from 191
+  to 310 ms at p95; the 181 ms quoted in the summary above is the 6-layer
+  model.
+  The margin under the 350 ms limit is 40 ms. An earlier run on a busy
+  machine (load average 3 to 4) measured 290 ms for L-6 and 400 ms for L-12
+  at p95. The rule was applied to the quiet run only.
+- The hook recalls at depth 20 (pool about 70), not at the gate's limit of
+  10. L-6 at depth 20 measured 281 ms at p95 in 0.19.0. Scaling that by the
+  same 1.6× gives about 450 ms for L-12. This is an estimate, not a
+  measurement, and it is still worst-case padded text. Through the resident
+  daemon, a 50-text rerank of LoCoMo-length turns took about 25 ms warm with
+  L-6, so real prompts cost far less.
+- The model is a one-time download of about 130 MB, against about 90 MB.
+- The docker template's embeddings memory limit goes from 768M to 1024M.
+  The real store had already reached 657 MB with the 6-layer model.
+
+**Existing installs keep the 6-layer model.** `collivind init` has written
+`rerank_model` explicitly into `config.toml` since 0.19, so a config created
+before 0.26 pins `cross-encoder/ms-marco-MiniLM-L-6-v2`. To switch, set it to
+`cross-encoder/ms-marco-MiniLM-L-12-v2` under `[search]`. Then run `collivind
+embed-daemon stop`. A running daemon keeps the model it started with until
+it exits after 30 idle minutes, and until then hooks get the first-stage
+ranking. A new
+`init` writes the 12-layer model. A machine that is offline at the first
+search after the switch cannot download the model. Search then serves the
+first-stage ranking, as it does for any reranker failure. Docker users get the new model when the embeddings image
+is rebuilt (`collivind docker up`), or can set `COLLIVIND_RERANK_MODEL` on
+the embeddings service.
+
+**Not measured:** docker mode, end-to-end QA with a reader model,
+LongMemEval, and latency through the resident daemon, where real memories
+are shorter than this bench's padded texts.
+
+Reproduce (datasets in `benchmarks/data/`, gitignored):
+
+```bash
+uv run python benchmarks/locomo_bench.py benchmarks/data/locomo10.json --convs conv-48,conv-49,conv-50 \
+  --search rerank_model=cross-encoder/ms-marco-MiniLM-L-12-v2 --out benchmarks/data/test_l12.jsonl
+uv run python benchmarks/rerank_compare.py benchmarks/data/test_l6.jsonl benchmarks/data/test_l12.jsonl
+uv run python benchmarks/coding_recall.py --hook --prompts benchmarks/coding_recall_confirm.json \
+  --search rerank_model=cross-encoder/ms-marco-MiniLM-L-12-v2 --out benchmarks/data/coding_blind_l12.jsonl
+uv run python benchmarks/rerank_compare.py --coding benchmarks/data/coding_blind_l12.jsonl
+uv run python benchmarks/search_bench.py --rerank-model cross-encoder/ms-marco-MiniLM-L-12-v2
+```

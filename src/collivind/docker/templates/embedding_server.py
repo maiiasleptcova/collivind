@@ -2,6 +2,7 @@ import logging
 import os
 from typing import List
 
+import torch
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 from sentence_transformers import CrossEncoder, SentenceTransformer
@@ -10,10 +11,11 @@ app = FastAPI(title="Collivind Embedding Service")
 model = SentenceTransformer("BAAI/bge-small-en-v1.5")
 
 # The search reranker. A failed load leaves embeddings up; /rerank then
-# answers 503 and collivind keeps its first-stage ranking.
-RERANK_MODEL = os.environ.get("COLLIVIND_RERANK_MODEL", "cross-encoder/ms-marco-MiniLM-L-6-v2")
+# answers 503 and collivind keeps its first-stage ranking. Identity activation:
+# collivind reads raw logits (bge/mxbai/gte would otherwise get a Sigmoid).
+RERANK_MODEL = os.environ.get("COLLIVIND_RERANK_MODEL", "cross-encoder/ms-marco-MiniLM-L-12-v2")
 try:
-    reranker = CrossEncoder(RERANK_MODEL, max_length=256) if RERANK_MODEL else None
+    reranker = CrossEncoder(RERANK_MODEL, max_length=256, activation_fn=torch.nn.Identity()) if RERANK_MODEL else None
 except Exception as e:  # noqa: BLE001
     logging.getLogger(__name__).warning("reranker %s failed to load: %s", RERANK_MODEL, e)
     reranker = None

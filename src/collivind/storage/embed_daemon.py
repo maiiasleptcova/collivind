@@ -242,10 +242,17 @@ def _load_sentence_transformer(model_name: str):
 
 
 def load_cross_encoder(model_name: str):
-    """The reranker. max_length 256 tokens covers query + one memory; longer is truncated."""
+    """The reranker. max_length 256 tokens covers query + one memory; longer is truncated.
+
+    Identity activation: search treats scores as logits (gate at 0, sigmoid
+    for recall_min_score). sentence-transformers applies a Sigmoid to most
+    single-label rerankers (bge, mxbai, gte) unless told otherwise; the
+    MS MARCO models already default to Identity, so this is a no-op for them.
+    """
+    import torch
     from sentence_transformers import CrossEncoder
 
-    return CrossEncoder(model_name, max_length=256)
+    return CrossEncoder(model_name, max_length=256, activation_fn=torch.nn.Identity())
 
 
 def _load_reranker_quietly(rerank_model: str, load_reranker) -> Any:

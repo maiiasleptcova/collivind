@@ -50,7 +50,7 @@ def test_create_embedding_provider_embedded():
     with patch("collivind.storage.embedding_local.LocalEmbeddingProvider") as mock_cls:
         create_embedding_provider(config)
         mock_cls.assert_called_once_with(
-            config.embeddings, data_dir=config.data_dir, rerank_model="cross-encoder/ms-marco-MiniLM-L-6-v2"
+            config.embeddings, data_dir=config.data_dir, rerank_model="cross-encoder/ms-marco-MiniLM-L-12-v2"
         )
 
 

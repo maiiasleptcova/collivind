@@ -22,7 +22,7 @@ dependencies = [
 
 [project.optional-dependencies]
 embedded = [
-    "sentence-transformers>=2.0.0",
+    "sentence-transformers>=4.0.0",
 ]
 
 [dependency-groups]
