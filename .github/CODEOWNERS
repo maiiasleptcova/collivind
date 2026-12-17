@@ -1,0 +1,3 @@
+# Every change needs approval from one of these code owners
+# (enforced by "Require review from Code Owners" in the protect-main ruleset).
+* @maiiasleptcova @eubergene
