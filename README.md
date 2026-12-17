@@ -605,6 +605,13 @@ uv run pytest tests/
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for development guidelines.
 
+## Contributors
+
+- **Maiia Sleptcova** ([@maiiasleptcova](https://github.com/maiiasleptcova)): author and maintainer
+- **Jevgenijus (Eugene) Zubanovas** ([@eubergene](https://github.com/eubergene)): supporter and advisor
+
+Contributions are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## License
 
 MIT
