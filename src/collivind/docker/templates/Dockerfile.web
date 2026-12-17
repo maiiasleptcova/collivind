@@ -19,7 +19,7 @@ RUN pip install --no-cache-dir -r /tmp/requirements.txt
 ARG EMBEDDED=0
 RUN if [ "$EMBEDDED" = "1" ]; then \
       pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu && \
-      pip install --no-cache-dir "sentence-transformers>=2.0.0"; \
+      pip install --no-cache-dir "sentence-transformers>=4.0.0"; \
     fi
 
 RUN useradd --create-home --uid 10001 collivind && mkdir -p /home/collivind/.collivind && \

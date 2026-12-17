@@ -23,8 +23,9 @@ RERANK_QUERY_CHARS = 1000
 # clears it, the model is saying "none of these answer the query" and its
 # order among them is noise (indirect prompts: preferences, "what should I
 # do about X"), so the first-stage ranking is served instead.
-# ponytail: tied to logit-scale models (the MS MARCO cross-encoders); a
-# custom rerank_model that outputs 0..1 scores would never trip it.
+# ponytail: the loader forces raw logits (Identity activation) so any
+# single-label cross-encoder fits; logit 0 is only as meaningful as the
+# model's training calibration (measured per model in BENCHMARKS.md).
 RERANK_GATE_LOGIT = 0.0
 
 # Summary routing (see _route_summaries). The split mirrors the measured

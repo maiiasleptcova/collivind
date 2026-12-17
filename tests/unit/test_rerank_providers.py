@@ -198,3 +198,14 @@ def test_http_rerank_timeout_returns_none_without_retry_then_backs_off():
 def test_http_rerank_off():
     p = _http(lambda req: pytest.fail("called"), rerank=False)
     assert p.can_rerank is False and p.rerank("q", ["a"]) is None
+
+
+def test_load_cross_encoder_forces_raw_logits():
+    """Search reads logits (gate at 0); bge/mxbai/gte would get a Sigmoid by default."""
+    import sentence_transformers
+    import torch
+
+    with patch.object(sentence_transformers, "CrossEncoder") as ce:
+        embed_daemon.load_cross_encoder("BAAI/bge-reranker-base")
+    assert isinstance(ce.call_args.kwargs["activation_fn"], torch.nn.Identity)
+    assert ce.call_args.kwargs["max_length"] == 256

@@ -318,6 +318,8 @@ def run(args) -> None:
                 "retrieved": [sorted(r) for r in ranked],
                 "returned": len(hits),
                 "returned_chars": sum(len(h.memory.content) for h in hits),
+                # sigmoid of the best cross-encoder logit returned; < 0.5 = no confident match (dense order served)
+                "top_rerank": max((h.rerank_score for h in hits if h.rerank_score is not None), default=None),
                 # the session each returned memory itself belongs to (not the turns it superseded)
                 "retrieved_sessions": [f"D{(h.memory.session_id or '').rsplit('-s', 1)[-1]}" for h in hits],
                 **score_retrieval(ranked, evidence, ks),
