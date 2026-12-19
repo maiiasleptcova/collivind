@@ -29,7 +29,8 @@ def up():
         elif refreshed == "kept-edits":
             click.secho(
                 f"{data_dir / 'docker-compose.yml'} has local edits, so it was not updated to the current "
-                "template. Delete it and re-run `collivind docker up` to take the new one.",
+                "template (memory limits included); the embedding server and web files were. "
+                "Delete it and re-run `collivind docker up` to take the new one.",
                 fg="yellow",
             )
         docker_compose_up(data_dir)

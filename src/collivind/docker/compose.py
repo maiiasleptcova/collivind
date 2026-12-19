@@ -23,8 +23,11 @@ def copy_templates(data_dir: Path, config: CollivindConfig) -> str:
     expects the original one, and a compose file that changes is first saved
     as docker-compose.yml.bak so hand edits are recoverable.
 
-    Returns "replaced" (backed up), "kept-edits" (hand-edited file left
-    alone), or "" (new or unchanged).
+    Everything the images are built from (Dockerfiles, embedding server, web
+    source) is always refreshed; only the compose file can carry hand edits.
+
+    Returns "replaced" (compose file backed up), "kept-edits" (hand-edited
+    compose file left alone), or "" (new or unchanged).
     """
     data_dir.mkdir(parents=True, exist_ok=True)
     compose_path = data_dir / "docker-compose.yml"
@@ -46,6 +49,17 @@ def copy_templates(data_dir: Path, config: CollivindConfig) -> str:
         COLLIVIND_CONFIG=str(config_file) if config_file.is_file() else "/dev/null",
     )
 
+    # Copy Dockerfile.embeddings
+    dockerfile_content = resources.files(pkg).joinpath("Dockerfile.embeddings").read_text()
+    (data_dir / "Dockerfile.embeddings").write_text(dockerfile_content)
+
+    # Copy embedding_server.py
+    server_content = resources.files(pkg).joinpath("embedding_server.py").read_text()
+    (data_dir / "embedding_server.py").write_text(server_content)
+
+    (data_dir / "Dockerfile.web").write_text(resources.files(pkg).joinpath("Dockerfile.web").read_text())
+    copy_web_source(data_dir / "web-src")
+
     # A hash of what we last wrote tells an untouched file (safe to refresh)
     # from one the user edited (kept, with a note). Installs older than the
     # marker have no hash and are refreshed with a backup.
@@ -58,17 +72,6 @@ def copy_templates(data_dir: Path, config: CollivindConfig) -> str:
         (data_dir / "docker-compose.yml.bak").write_text(existing)
     compose_path.write_text(compose_content)
     marker.write_text(hashlib.sha256(compose_content.encode()).hexdigest())
-
-    # Copy Dockerfile.embeddings
-    dockerfile_content = resources.files(pkg).joinpath("Dockerfile.embeddings").read_text()
-    (data_dir / "Dockerfile.embeddings").write_text(dockerfile_content)
-
-    # Copy embedding_server.py
-    server_content = resources.files(pkg).joinpath("embedding_server.py").read_text()
-    (data_dir / "embedding_server.py").write_text(server_content)
-
-    (data_dir / "Dockerfile.web").write_text(resources.files(pkg).joinpath("Dockerfile.web").read_text())
-    copy_web_source(data_dir / "web-src")
     return "replaced" if replaced else ""
 
 
