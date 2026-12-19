@@ -4,6 +4,7 @@ Each one was a failure that nothing surfaced; these tests pin the surfaces.
 """
 
 import json
+from datetime import datetime, timedelta, timezone
 from unittest.mock import MagicMock
 
 import pytest
@@ -95,6 +96,36 @@ def _container(name, status="running", restarting=False, restarts=0, health=None
 def test_container_problem(container, expect):
     problem = status_mod.container_problem(container)
     assert (expect in problem) if expect else problem == ""
+
+
+def _started(hours_ago):
+    at = datetime.now(timezone.utc) - timedelta(hours=hours_ago)
+    return at.strftime("%Y-%m-%dT%H:%M:%S") + ".488166949Z"
+
+
+@pytest.mark.parametrize(
+    "restarts, started, reported",
+    [
+        (3, _started(0.5), True),
+        (174, _started(23.9), True),
+        (2, _started(0.5), False),
+        (174, _started(24.1), False),  # a stable day clears the report
+        (174, None, False),
+        (174, "", False),
+        (174, "not a date", False),
+        (174, "2026-12-19T17:49:02", False),  # no zone: not a docker timestamp
+        (174, "0001-01-01T00:00:00Z", False),
+    ],
+)
+def test_container_that_keeps_restarting_is_reported_while_it_is_up(restarts, started, reported):
+    """174 OOM kills in a month, and status was green between any two of them."""
+    container = _container("c", restarts=restarts, health="healthy")
+    container["State"]["StartedAt"] = started
+    problem = status_mod.container_problem(container)
+    if reported:
+        assert f"{restarts} restarts" in problem and "keeps restarting" in problem and "docker logs" in problem
+    else:
+        assert problem == ""
 
 
 def _docker_config():
