@@ -1,5 +1,6 @@
 import json
 import subprocess
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import click
@@ -8,6 +9,7 @@ from collivind.config import load_config
 from collivind.docker.health import check_all_services
 
 DOCKER_SERVICES = ("qdrant", "neo4j", "embeddings")
+RESTARTS_TO_REPORT = 3
 
 
 @click.command()
@@ -133,7 +135,17 @@ def container_problem(c: dict) -> str:
     health = (state.get("Health") or {}).get("Status")
     if health == "unhealthy":
         return f"running but its healthcheck reports unhealthy — {logs}"
+    if restarts >= RESTARTS_TO_REPORT and _started_within_a_day(state.get("StartedAt")):
+        return f"running but it keeps restarting ({restarts} restarts, the last within 24 h) — {logs}"
     return ""
+
+
+def _started_within_a_day(started_at: str | None) -> bool:
+    """RestartCount never goes down, so a day without a restart is what clears the report."""
+    try:
+        return datetime.now(timezone.utc) - datetime.fromisoformat(started_at or "") < timedelta(days=1)
+    except (TypeError, ValueError):  # no zone, or not a timestamp
+        return False
 
 
 def _status_claude_mcp() -> bool:

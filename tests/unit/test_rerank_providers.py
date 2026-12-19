@@ -195,6 +195,14 @@ def test_http_rerank_timeout_returns_none_without_retry_then_backs_off():
     assert handler.call_count == 1
 
 
+def test_http_busy_rerank_keeps_the_ranking_and_is_asked_again_next_time():
+    handler = MagicMock(return_value=httpx.Response(429))
+    p = _http(handler)
+    assert p.rerank("q", ["a"]) is None
+    assert handler.call_count == 1
+    assert p.can_rerank is True
+
+
 def test_http_rerank_off():
     p = _http(lambda req: pytest.fail("called"), rerank=False)
     assert p.can_rerank is False and p.rerank("q", ["a"]) is None
