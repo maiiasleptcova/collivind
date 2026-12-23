@@ -164,3 +164,8 @@ def test_config_mount_is_read_only(compose):
 def test_embeddings_memory_limit_leaves_room_for_one_inference(compose):
     """1024M was OOM-killed 174 times in a month: idle is already ~500 MB."""
     assert compose["services"]["embeddings"]["deploy"]["resources"]["limits"]["memory"] == "1536M"
+
+
+def test_neo4j_memory_limit_leaves_room_for_jvm_overhead(compose):
+    """768M was full on a real store: 763 MiB used, the limit hit 673 times."""
+    assert compose["services"]["neo4j"]["deploy"]["resources"]["limits"]["memory"] == "1024M"

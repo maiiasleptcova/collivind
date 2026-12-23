@@ -64,11 +64,11 @@ services:
     deploy:
       resources:
         limits:
-          memory: 768M
+          memory: 1024M  # heap 512m + page cache 128m + JVM overhead; the previous limit was full on a real store
     restart: unless-stopped
     # wget is present in this image. Probing the HTTP connector keeps the
     # check cheap; cypher-shell would prove query readiness but spawns a JVM
-    # on every run, which does not fit the 768M limit.
+    # on every run, extra memory on top of the server in the same container.
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:7474/ || exit 1"]
       interval: 15s
