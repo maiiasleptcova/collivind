@@ -1,6 +1,10 @@
 import logging
 import os
-from typing import List
+import threading
+import time
+from collections import deque
+from contextlib import contextmanager
+from typing import Deque, Iterator, List
 
 import torch
 from fastapi import FastAPI, HTTPException
@@ -20,6 +24,34 @@ except Exception as e:  # noqa: BLE001
     logging.getLogger(__name__).warning("reranker %s failed to load: %s", RERANK_MODEL, e)
     reranker = None
 
+# Each parallel inference costs hundreds of MB, and the container has a hard
+# memory limit: one runs at a time, on a small chunk.
+EMBED_CHUNK = 8
+RERANK_CHUNK = 16
+RERANK_BUDGET = 3.0  # seconds; collivind stops waiting for a rerank after this
+
+# First come, first served; the head of the queue is running. A plain Lock is
+# not fair: a batch releasing it between chunks would win it straight back.
+_turn = threading.Condition()
+_queue: Deque[object] = deque()
+
+
+@contextmanager
+def inference(wait: bool = True) -> Iterator[None]:
+    """Hold the only inference turn; with wait=False answer 429 if it is taken."""
+    ticket = object()
+    with _turn:
+        if _queue and not wait:
+            raise HTTPException(status_code=429, detail="busy")
+        _queue.append(ticket)
+        _turn.wait_for(lambda: _queue[0] is ticket)
+    try:
+        yield
+    finally:
+        with _turn:
+            _queue.popleft()
+            _turn.notify_all()
+
 
 class EmbedRequest(BaseModel):
     text: str
@@ -36,13 +68,17 @@ def health_check():
 
 @app.post("/embed")
 def embed(request: EmbedRequest):
-    embedding = model.encode(request.text).tolist()
+    with inference():
+        embedding = model.encode(request.text).tolist()
     return {"embedding": embedding}
 
 
 @app.post("/embed_batch")
 def embed_batch(request: EmbedBatchRequest):
-    embeddings = model.encode(request.texts).tolist()
+    embeddings: List[List[float]] = []
+    for i in range(0, len(request.texts), EMBED_CHUNK):
+        with inference():  # a turn per chunk, so a waiting /embed gets in between
+            embeddings += model.encode(request.texts[i : i + EMBED_CHUNK]).tolist()
     return {"embeddings": embeddings}
 
 
@@ -55,5 +91,12 @@ class RerankRequest(BaseModel):
 def rerank(request: RerankRequest):
     if reranker is None:
         raise HTTPException(status_code=503, detail="no reranker loaded")
-    scores = reranker.predict([(request.query, t) for t in request.texts], batch_size=64)
-    return {"scores": [float(x) for x in scores]}
+    deadline = time.monotonic() + RERANK_BUDGET
+    pairs = [(request.query, t) for t in request.texts]
+    scores: List[float] = []
+    with inference(wait=False):
+        for i in range(0, len(pairs), RERANK_CHUNK):
+            if time.monotonic() >= deadline:
+                raise HTTPException(status_code=503, detail="rerank took too long")
+            scores += [float(x) for x in reranker.predict(pairs[i : i + RERANK_CHUNK], batch_size=RERANK_CHUNK)]
+    return {"scores": scores}

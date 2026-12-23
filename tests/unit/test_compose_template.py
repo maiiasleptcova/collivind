@@ -159,3 +159,8 @@ def test_web_reaches_its_siblings_by_service_name(compose):
 
 def test_config_mount_is_read_only(compose):
     assert all(v.endswith(":ro") for v in compose["services"]["web"]["volumes"])
+
+
+def test_embeddings_memory_limit_leaves_room_for_one_inference(compose):
+    """1024M was OOM-killed 174 times in a month: idle is already ~500 MB."""
+    assert compose["services"]["embeddings"]["deploy"]["resources"]["limits"]["memory"] == "1536M"

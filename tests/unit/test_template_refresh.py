@@ -94,6 +94,30 @@ def test_hand_edited_compose_is_kept(tmp_path):
     assert '"16333:6333"' in compose.read_text()
 
 
+def test_build_files_are_refreshed_next_to_a_hand_edited_compose(tmp_path):
+    """A server fix must reach an install whose compose file was edited."""
+    copy_templates(tmp_path, _config(tmp_path))
+    compose, marker = tmp_path / "docker-compose.yml", tmp_path / ".docker-compose.sha256"
+    compose.write_text(compose.read_text() + "\n# my edit\n")
+    kept = {f: f.read_text() for f in (compose, marker)}
+    names = ("Dockerfile.embeddings", "embedding_server.py", "Dockerfile.web", "web-src/collivind/version.py")
+    shipped = {tmp_path / n: (tmp_path / n).read_text() for n in names}
+    for f in shipped:
+        f.write_text("stale")
+
+    with (
+        patch("collivind.cli.commands.docker.load_config", return_value=_config(tmp_path)),
+        patch("collivind.cli.commands.docker.docker_compose_up") as up,
+    ):
+        result = CliRunner().invoke(docker, ["up"])
+
+    up.assert_called_once()
+    assert "local edits" in result.output and "embedding server" in result.output
+    assert {f: f.read_text() for f in kept} == kept
+    assert {f: f.read_text() for f in shipped} == shipped
+    assert not (tmp_path / "docker-compose.yml.bak").exists()
+
+
 def test_unedited_compose_from_an_older_template_is_refreshed(tmp_path):
     import hashlib
 

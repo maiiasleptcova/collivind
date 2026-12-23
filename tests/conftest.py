@@ -1,4 +1,17 @@
+import os
+from pathlib import Path
+
 import pytest
+
+# Resolved before the home is redirected, so a downloaded model is still found.
+os.environ.setdefault("HF_HOME", str(Path.home() / ".cache" / "huggingface"))
+
+
+@pytest.fixture(autouse=True)
+def _temp_home(monkeypatch, tmp_path_factory):
+    """Tests must never touch the developer's live ~/.collivind. Tests that
+    set their own HOME still win: they run after this."""
+    monkeypatch.setenv("HOME", str(tmp_path_factory.mktemp("home")))
 
 
 @pytest.fixture(autouse=True)
